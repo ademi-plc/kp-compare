@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Сравнение коммерческих предложений в XLSX, DOCX и PDF с текстовым слоем.">
+  <title>KP Compare — сравнение коммерческих предложений</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="/" aria-label="KP Compare — главная"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>KP Compare</a>
+    <span class="header-note">XLSX <b>·</b> DOCX <b>·</b> PDF</span>
+  </header>
+  <main class="workspace">
+    <section class="intro" aria-labelledby="intro-title">
+      <span class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО ЗАКУПОК</span>
+      <h1 id="intro-title">Несколько предложений.<br><span>Одно понятное сравнение.</span></h1>
+      <p>Сравнивайте коммерческие предложения за минуты, а не часы.<br>Загрузите КП — сопоставим товары, цены и условия поставщиков.</p>
+    </section>
+    <section class="upload-panel" id="upload-panel" aria-labelledby="upload-title">
+      <div class="section-heading"><div><span class="step">01</span><h2 id="upload-title">Коммерческие предложения</h2></div><span class="muted" id="file-count">От 2 до 5 файлов</span></div>
+      <form id="upload-form">
+        <div class="dropzone" id="dropzone">
+          <svg class="upload-icon" width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M20 25V8m-6 6 6-6 6 6M8 25v7h24v-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h3>Перетащите коммерческие предложения сюда</h3>
+          <div class="picker-line">или <button type="button" id="pick-files" class="text-button">выберите файлы</button></div>
+          <label class="visually-hidden" for="file-input">Выберите от 2 до 5 коммерческих предложений</label>
+          <input id="file-input" type="file" accept=".xlsx,.docx,.pdf" multiple hidden>
+          <p class="file-hint">XLSX, DOCX или PDF с текстовым слоем · до 25 MiB каждый</p>
+        </div>
+        <ul id="file-list" class="file-list" aria-label="Выбранные файлы"></ul>
+        <p id="upload-error" class="error-message" role="alert" hidden></p>
+        <div class="upload-actions"><div><p class="privacy-note">Файлы не сохраняются после обработки.</p><button type="button" id="clear-files" class="text-button subtle" hidden>Очистить список</button></div><button type="submit" class="primary-button" id="compare-button" disabled>Сравнить КП <span aria-hidden="true">→</span></button></div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section id="results" class="results" aria-labelledby="result-title" hidden>
+      <div class="result-heading"><div><span class="eyebrow">РЕЗУЛЬТАТ СРАВНЕНИЯ</span><h2 id="result-title" tabindex="-1">Сравнение готово</h2><p id="result-summary" class="muted"></p></div><button id="reset-button" type="button" class="secondary-button">Сравнить другие КП</button></div>
+      <div id="warnings"></div>
+      <section aria-labelledby="suppliers-title"><h3 class="section-title" id="suppliers-title">Поставщики и условия</h3><div id="documents" class="supplier-grid"></div></section>
+      <section aria-labelledby="matched-title"><div class="section-heading"><h3 id="matched-title">Сопоставленные позиции</h3><span class="muted">Цены за единицу</span></div><p class="table-note">Разница между максимальной и минимальной ценой — по данным предложений.</p><div id="matched-items"></div></section>
+      <section aria-labelledby="unmatched-title"><h3 class="section-title" id="unmatched-title">Несопоставленные позиции</h3><p class="table-note">Эти позиции найдены только в отдельных предложениях или не удалось уверенно сопоставить.</p><div id="unmatched-items"></div></section>
+    </section>
+    <noscript><p class="error-message">Для загрузки и сравнения включите JavaScript в браузере. API также доступен через <a href="/docs">Swagger</a>.</p></noscript>
+    <footer class="footer"><span>KP Compare</span><span>Точные данные. Взвешенные решения.</span></footer>
+  </main>
+</body>
+</html>
