@@ -1,0 +1,1 @@
+"""КП сверка application package."""
