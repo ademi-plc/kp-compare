@@ -115,7 +115,11 @@ def test_swagger_upload_schema_and_health(client: TestClient) -> None:
     upload = schema["components"]["schemas"][reference.rsplit("/", 1)[-1]]
     assert upload["required"] == ["file"]
     assert upload["properties"]["file"]["format"] == "binary"
-    assert operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith("/QuoteDocument")
+    response_ref = operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+    response_schema = schema["components"]["schemas"][response_ref.rsplit("/", 1)[-1]]
+    assert response_schema["title"] == "QuoteDocument"
+    assert {"id", "source_file"} <= set(response_schema["required"])
+    assert "items" in response_schema["properties"]
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
