@@ -3,6 +3,7 @@ from pathlib import Path
 from app.domain.models import QuoteDocument
 from app.parsers.base import BaseDocumentParser
 from app.parsers.docx import DocxParser
+from app.parsers.pdf import PdfParser
 from app.parsers.xlsx import XlsxParser
 
 
@@ -23,6 +24,8 @@ class DocumentService:
                 parser = XlsxParser()
             elif source_file.suffix.lower() == ".docx":
                 parser = DocxParser()
+            elif source_file.suffix.lower() == ".pdf":
+                parser = PdfParser()
             else:
                 raise ValueError(f"Неподдерживаемое расширение документа: {source_file.suffix or '(нет)'}")
         return parser.parse(source_file)

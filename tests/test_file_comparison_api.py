@@ -72,7 +72,7 @@ def test_file_count(client: TestClient, count: int, status: int) -> None:
         assert len(response.json()["documents"]) == count
 
 
-@pytest.mark.parametrize("extension", ["pdf", "doc", "txt"])
+@pytest.mark.parametrize("extension", ["doc", "txt"])
 def test_unsupported_file(client: TestClient, extension: str) -> None:
     response = client.post("/api/v1/comparisons/files", files=[
         ("files", ("good.xlsx", xlsx("Supplier A"))),
@@ -84,7 +84,7 @@ def test_unsupported_file(client: TestClient, extension: str) -> None:
 
 def test_extensions_checked_before_parsing(client: TestClient) -> None:
     response = client.post("/api/v1/comparisons/files", files=[
-        ("files", ("corrupt.xlsx", b"bad")), ("files", ("unsupported.pdf", b"bad")),
+        ("files", ("corrupt.xlsx", b"bad")), ("files", ("unsupported.doc", b"bad")),
     ])
     assert response.status_code == 415
 

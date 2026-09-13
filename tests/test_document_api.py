@@ -63,11 +63,11 @@ def test_no_table(client: TestClient) -> None:
     assert response.json()["items"] == []
 
 
-@pytest.mark.parametrize("filename", ["file.pdf", "file.doc", "file.txt", "file", "file.xlsm"])
+@pytest.mark.parametrize("filename", ["file.doc", "file.txt", "file", "file.xlsm"])
 def test_unsupported_extension(client: TestClient, filename: str) -> None:
     response = client.post("/api/v1/documents/parse", files={"file": (filename, b"data")})
     assert response.status_code == 415
-    assert response.json() == {"detail": "Поддерживаются только файлы .xlsx и .docx"}
+    assert response.json() == {"detail": "Поддерживаются только файлы .xlsx, .docx и .pdf"}
 
 
 @pytest.mark.parametrize("content", [b"not xlsx", b"", b"PK\x03\x04broken"])
