@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.comparison.engine import compare_documents
 from app.comparison.models import ComparisonResult
+from app.api.uploads import LimitedUploadRoute
 from app.domain.models import QuoteDocument
 
 
@@ -30,7 +31,7 @@ class ComparisonRequest(BaseModel):
         return documents
 
 
-router = APIRouter(prefix="/api/v1/comparisons", tags=["comparisons"])
+router = APIRouter(prefix="/api/v1/comparisons", tags=["comparisons"], route_class=LimitedUploadRoute)
 
 
 @router.post("", response_model=ComparisonResult, summary="Сравнить коммерческие предложения")
@@ -71,6 +72,7 @@ def _parse_and_compare(files: list[UploadFile]) -> ComparisonResult:
     summary="Загрузить и сравнить 2–5 коммерческих предложений XLSX, DOCX или PDF",
     responses={
         400: {"description": "Не указано имя файла"},
+        413: {"description": "Лимит 25 MiB на файл"},
         415: {"description": "Поддерживаются только файлы .xlsx, .docx и .pdf"},
         422: {"description": "Требуется 2–5 файлов; каждый должен быть корректным XLSX, DOCX или PDF"},
     },

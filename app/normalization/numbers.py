@@ -3,7 +3,7 @@ import re
 from decimal import Decimal, InvalidOperation
 
 
-_NUMBER_PATTERN = re.compile(r"[+-]?\d(?:[\d\s.,]*\d)?")
+_NUMBER_PATTERN = re.compile(r"[+-]?\d(?:[\d\s.,']*\d)?")
 
 
 def _parse_number_text(value: str) -> Decimal | None:
@@ -14,32 +14,29 @@ def _parse_number_text(value: str) -> Decimal | None:
     sign = ""
     if candidate[0] in "+-":
         sign, candidate = candidate[0], candidate[1:]
-    if not any(character in candidate for character in ".,"):
-        space_groups = re.split(r"\s+", candidate)
-        if len(space_groups) > 1 and not all(len(group) == 3 for group in space_groups[1:]):
+    candidate = re.sub(r"\s", " ", candidate)
+    fractional_part = ""
+    punctuation = [char for char in candidate if char in ".,"]
+    integer_part = candidate
+    if "." in candidate and "," in candidate:
+        separator = "." if candidate.rfind(".") > candidate.rfind(",") else ","
+        integer_part, fractional_part = candidate.rsplit(separator, 1)
+    elif punctuation and candidate.count(punctuation[0]) == 1:
+        integer_part, fractional_part = candidate.split(punctuation[0])
+        if len(fractional_part) == 3 and not any(char in integer_part for char in " '"):
             return None
-    candidate = re.sub(r"\s+", "", candidate)
-    if not candidate or not candidate.replace(".", "").replace(",", "").isdigit():
-        return None
-
-    separators = [character for character in candidate if character in ".,"]
-    if not separators:
-        integer_part, fractional_part = candidate, ""
-    elif "." in candidate and "," in candidate:
-        decimal_separator = "." if candidate.rfind(".") > candidate.rfind(",") else ","
-        integer_part, fractional_part = candidate.rsplit(decimal_separator, 1)
-        integer_part = integer_part.replace(".", "").replace(",", "")
-    elif candidate.count(separators[0]) > 1:
-        groups = candidate.split(separators[0])
-        if not all(len(group) == 3 for group in groups[1:]):
+    # Only one kind of thousands separator is allowed, with groups of three.
+    separators = {char for char in integer_part if not char.isdigit()}
+    if separators:
+        if len(separators) != 1:
             return None
-        integer_part, fractional_part = "".join(groups), ""
-    else:
-        separator = separators[0]
-        integer_part, fractional_part = candidate.split(separator, 1)
-        if len(fractional_part) == 3 and " " not in value:
+        separator = next(iter(separators))
+        if separator not in " '.,":
             return None
-
+        groups = integer_part.split(separator)
+        if not (1 <= len(groups[0]) <= 3 and all(len(group) == 3 for group in groups[1:])):
+            return None
+        integer_part = "".join(groups)
     if not integer_part.isdigit() or fractional_part and not fractional_part.isdigit():
         return None
     number = f"{sign}{integer_part}"
@@ -53,7 +50,7 @@ def _parse_number_text(value: str) -> Decimal | None:
 
 def parse_decimal(value: str | int | float | Decimal | None) -> Decimal | None:
     """Parse a number or money-like string without using binary float arithmetic."""
-    if value is None:
+    if value is None or isinstance(value, bool):
         return None
     if isinstance(value, Decimal):
         return value if value.is_finite() else None

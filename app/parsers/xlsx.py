@@ -153,7 +153,7 @@ def _metadata(row: tuple[Cell | MergedCell, ...], candidates: dict[str, set[Any]
                     continue
                 if field in _MONEY_FIELDS:
                     # Do not turn a VAT rate or delivery duration into money.
-                    if not re.fullmatch(r"[\d\s.,+\-]+(?:\s*(?:RUB|RUR|руб\.?|₽|USD|\$|EUR|€))?", value, re.IGNORECASE):
+                    if not re.fullmatch(r"(?:(?:RUB|RUR|руб\.?|₽|USD|\$|EUR|€)\s*)?[\d\s.,'+\-]+(?:\s*(?:RUB|RUR|руб\.?|₽|USD|\$|EUR|€))?", value, re.IGNORECASE):
                         continue
                     if _key(clean) == label and len(cells[index + 1:]) == 1:
                         value_cell = cells[-1]
@@ -177,8 +177,7 @@ def _metadata(row: tuple[Cell | MergedCell, ...], candidates: dict[str, set[Any]
                     candidates.setdefault(target, set()).add(parsed)
                 if field == "delivery_terms" and label == "срок поставки":
                     days = re.fullmatch(r"(\d+)\s*(?:дней|дня|день|дн\.?)", value, re.IGNORECASE)
-                    if days:
-                        candidates.setdefault("lead_time_days", set()).add(int(days.group(1)))
+                    candidates.setdefault("lead_time_days", set()).add(int(days.group(1)) if days else None)
 
 
 def _currency(text: str) -> set[str]:
@@ -218,7 +217,11 @@ def _sheet(sheet: Worksheet, candidates: dict[str, set[Any]]) -> tuple[list[Quot
             continue
         first = _key(nonempty[0])
         name = _key(row[columns["raw_name"]].value) if columns else ""
-        if _STOP.match(first) or _STOP.match(name):
+        metadata_row = any(
+            _key(text) == _key(label) or _labeled_value(text, label, []) is not None
+            for text in nonempty for _, labels in _LABELS for label in labels
+        )
+        if _STOP.match(first) or _STOP.match(name) or metadata_row:
             columns = {}
         if columns:
             item = _item(row, columns)

@@ -6,6 +6,7 @@ from typing import Annotated, BinaryIO
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
+from app.api.uploads import LimitedUploadRoute
 from app.domain.models import QuoteDocument
 from app.parsers.docx import DocxParseError
 from app.parsers.pdf import PdfParseError, PdfTextUnavailableError
@@ -21,7 +22,7 @@ async def _validate_file_part(request: Request) -> None:
         raise HTTPException(status_code=400, detail="Не указано имя файла")
 
 
-router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
+router = APIRouter(prefix="/api/v1/documents", tags=["documents"], route_class=LimitedUploadRoute)
 
 
 def _parse_upload(stream: BinaryIO, filename: str) -> QuoteDocument:
@@ -45,6 +46,7 @@ def _parse_upload(stream: BinaryIO, filename: str) -> QuoteDocument:
     summary="Разобрать коммерческое предложение XLSX, DOCX или PDF",
     responses={
         400: {"description": "Не указано имя файла"},
+        413: {"description": "Лимит 25 MiB на файл"},
         415: {"description": "Поддерживаются только файлы .xlsx, .docx и .pdf"},
         422: {"description": "Отсутствует файл или содержимое XLSX/DOCX/PDF некорректно"},
     },

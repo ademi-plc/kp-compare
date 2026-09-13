@@ -50,7 +50,7 @@ def _metadata(texts: list[str], candidates: dict[str, set[Any]]) -> None:
                 parsed: Any = value
                 target = field
                 if field in _MONEY_FIELDS:
-                    if not re.fullmatch(r"[\d\s.,+\-]+(?:\s*(?:RUB|RUR|руб\.?|₽|USD|\$|EUR|€))?", value, re.I):
+                    if not re.fullmatch(r"(?:(?:RUB|RUR|руб\.?|₽|USD|\$|EUR|€)\s*)?[\d\s.,'+\-]+(?:\s*(?:RUB|RUR|руб\.?|₽|USD|\$|EUR|€))?", value, re.I):
                         continue
                     parsed = parse_decimal(value)
                 elif field == "quote_date":

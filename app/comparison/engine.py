@@ -1,5 +1,5 @@
 """Comparison orchestration and conservative Decimal price calculations."""
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, DecimalException, ROUND_HALF_UP, localcontext
 
 from app.comparison.matching import match_offers, product_name
 from app.comparison.models import ComparisonResult, DocumentSummary, MatchedItem, Offer
@@ -37,11 +37,23 @@ def _prices(group: MatchedItem, documents: dict[str, QuoteDocument]) -> None:
     low = min(o.unit_price_net for o in priced)
     high = max(o.unit_price_net for o in priced)
     group.lowest_unit_price, group.highest_unit_price = low, high
-    group.absolute_price_difference = high - low
-    if low > 0:
-        group.percentage_price_difference = ((high - low) / low * Decimal(100)).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
-        )
+    # Include the full subtraction and the integer digits of the percentage.
+    precision = max(len(low.as_tuple().digits), len(high.as_tuple().digits),
+                    high.adjusted() - min(low.as_tuple().exponent, high.as_tuple().exponent)) + 10
+    if precision > 10000:
+        group.warnings.append("price_difference_out_of_range")
+        return
+    try:
+        with localcontext() as context:
+            context.prec = max(28, precision)
+            group.absolute_price_difference = high - low
+            if low > 0:
+                group.percentage_price_difference = ((high - low) / low * Decimal(100)).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+    except DecimalException:
+        group.warnings.append("price_difference_out_of_range")
+        return
     winners = [o for o in priced if o.unit_price_net == low]
     if len(winners) == 1:
         group.cheapest_document_id = winners[0].document_id
