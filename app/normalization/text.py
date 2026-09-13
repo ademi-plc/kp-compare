@@ -2,7 +2,7 @@ import re
 import unicodedata
 
 
-_MULTIPLICATION_PATTERN = re.compile(r"(?<=\d)\s*x\s*(?=\d)")
+_MULTIPLICATION_PATTERN = re.compile(r"(?<=\d)\s*[xх×]\s*(?=\d)")
 _DASH_TRANSLATION = str.maketrans(
     {
         "‐": "-",
@@ -34,6 +34,5 @@ def normalize_product_name(value: str | None) -> str | None:
         return None
 
     normalized = normalized.translate(_DASH_TRANSLATION)
-    normalized = normalized.replace("×", "x").replace("х", "x")
     normalized = _MULTIPLICATION_PATTERN.sub("x", normalized)
     return normalized

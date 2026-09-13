@@ -40,3 +40,15 @@ def test_product_dimensions_are_compatible() -> None:
     values = ["Труба 50 × 20", "ТРУБА 50х20", "Труба 50 X 20"]
 
     assert {normalize_product_name(value) for value in values} == {"труба 50x20"}
+
+
+@pytest.mark.parametrize(("value", "expected"), [
+    ("Труба ПВХ 50х20", "труба пвх 50x20"),
+    ("Труба 50 х 20", "труба 50x20"),
+    ("ПВХ", "пвх"),
+    ("Хомут", "хомут"),
+    ("Холодильник", "холодильник"),
+    ("Х × X", "х × x"),
+])
+def test_multiplication_normalization_preserves_letters(value: str, expected: str) -> None:
+    assert normalize_product_name(value) == expected

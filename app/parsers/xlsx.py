@@ -35,16 +35,16 @@ _LABELS = (
     ("total_gross", ("итого с ндс", "всего с ндс", "общая сумма")),
     ("delivery_cost", ("доставка", "стоимость доставки")),
     ("vendor_name", ("поставщик", "компания")),
-    ("quote_number", ("коммерческое предложение №", "кп №")),
+    ("quote_number", ("коммерческое предложение №", "кп №", "кп n")),
     ("quote_date", ("дата", "дата кп")),
-    ("delivery_terms", ("условия поставки", "срок поставки")),
+    ("delivery_terms", ("условия поставки", "условия доставки", "поставка", "delivery terms", "срок поставки")),
     ("payment_terms", ("условия оплаты", "оплата")),
 )
 _MONEY_FIELDS = frozenset(("total_net", "vat_amount", "total_gross", "delivery_cost"))
 _STOP = re.compile(
     r"^(?:итого|всего|total|grand total|доставка|стоимость доставки|"
     r"сумма без ндс|общая сумма|ндс|сумма ндс|условия|срок поставки|"
-    r"оплата|комментарий|примечание|подпись|банковские реквизиты|"
+    r"поставка|delivery terms|оплата|комментарий|примечание|подпись|банковские реквизиты|"
     r"реквизиты|инн|кпп|р/с|расчетный счет)(?:\b|:)", re.IGNORECASE
 )
 
@@ -125,6 +125,10 @@ def _date(value: str) -> date | None:
 
 
 def _labeled_value(text: str, label: str, following: list[str]) -> str | None:
+    # Normalize both sides: NFKC converts the numero sign to "No".
+    # A standalone label must have exactly one unambiguous neighboring value.
+    if _key(text) == _key(label):
+        return following[0] if len(following) == 1 else None
     match = re.fullmatch(re.escape(label) + r"(?:\s*:\s*|\s+)(.+)", text, re.IGNORECASE)
     if match:
         return match.group(1).strip()
@@ -133,8 +137,6 @@ def _labeled_value(text: str, label: str, following: list[str]) -> str | None:
         match = re.fullmatch(re.escape(label) + r"\s*(\S.*)", text, re.IGNORECASE)
         if match:
             return match.group(1).strip()
-    if _key(text) == label and len(following) == 1:
-        return following[0]
     return None
 
 
@@ -170,7 +172,9 @@ def _metadata(row: tuple[Cell | MergedCell, ...], candidates: dict[str, set[Any]
                 else:
                     parsed = value
                 if parsed is not None:
-                    candidates.setdefault(field, set()).add(parsed)
+                    # Keep duration text as a fallback, not a conflicting delivery condition.
+                    target = "delivery_time_text" if field == "delivery_terms" and label == "срок поставки" else field
+                    candidates.setdefault(target, set()).add(parsed)
                 if field == "delivery_terms" and label == "срок поставки":
                     days = re.fullmatch(r"(\d+)\s*(?:дней|дня|день|дн\.?)", value, re.IGNORECASE)
                     if days:
@@ -249,6 +253,8 @@ class XlsxParser(BaseDocumentParser):
             raw_text = "\n".join(lines)
             # Sheet titles are provenance, not evidence of document currency.
             candidates["currency"] = _currency("\n".join(line for line in lines if not line.startswith("[")))
+            duration_text = candidates.pop("delivery_time_text", set())
+            candidates.setdefault("delivery_terms", duration_text)
             metadata = {field: next(iter(values)) for field, values in candidates.items() if len(values) == 1}
             return QuoteDocument(id=str(uuid4()), source_file=source_file.name, items=items, raw_text=raw_text, **metadata)
         finally:

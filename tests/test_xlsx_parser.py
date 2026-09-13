@@ -196,3 +196,45 @@ def test_workbook_closed_even_on_extraction_error(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="extraction failed"):
         XlsxParser().parse(path)
     assert closed == [True]
+
+
+@pytest.mark.parametrize("label", [
+    "КП №", "КП №:", "КП N", "Коммерческое предложение №",
+    "Коммерческое предложение №:",
+])
+def test_quote_number_in_neighboring_cell(tmp_path: Path, label: str) -> None:
+    doc = parse(tmp_path, [[label, "KP-2026-0913"]])
+    assert doc.quote_number == "KP-2026-0913"
+
+
+@pytest.mark.parametrize("label", [
+    "Условия поставки:", "Условия поставки", "Условия доставки",
+    "Поставка", "Delivery terms",
+])
+def test_delivery_terms_in_neighboring_cell(tmp_path: Path, label: str) -> None:
+    doc = parse(tmp_path, [
+        ["Наименование", "Артикул"], ["Товар", "A1"],
+        [label, "Доставка до склада покупателя"],
+    ])
+    assert doc.delivery_terms == "Доставка до склада покупателя"
+    assert len(doc.items) == 1
+
+
+@pytest.mark.parametrize("rows", [
+    [["Номер", "KP-2026-0913"], ["Доставка до склада покупателя"]],
+    [["КП №:", "A", "B"], ["Условия поставки:", "A", "B"]],
+    [["КП №:"], ["Условия поставки:"]],
+])
+def test_metadata_requires_explicit_unambiguous_value(tmp_path: Path, rows: list) -> None:
+    doc = parse(tmp_path, rows)
+    assert doc.quote_number is None
+    assert doc.delivery_terms is None
+
+
+def test_delivery_terms_are_separate_from_lead_time(tmp_path: Path) -> None:
+    doc = parse(tmp_path, [
+        ["Условия поставки:", "Доставка до склада покупателя"],
+        ["Срок поставки:", "5 дней"],
+    ])
+    assert doc.delivery_terms == "Доставка до склада покупателя"
+    assert doc.lead_time_days == 5
