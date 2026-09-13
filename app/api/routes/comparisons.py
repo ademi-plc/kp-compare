@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from app.api.routes.documents import _parse_upload
+from app.parsers.docx import DocxParseError
 from app.parsers.xlsx import XlsxParseError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -48,10 +49,10 @@ def _parse_and_compare(files: list[UploadFile]) -> ComparisonResult:
     for file in files:
         try:
             documents.append(_parse_upload(file.file, file.filename))
-        except XlsxParseError as exc:
+        except (XlsxParseError, DocxParseError) as exc:
             # Show the source basename only, never a client path or parser details.
             name = Path(file.filename.replace("\\", "/")).name
-            raise HTTPException(status_code=422, detail=f"Не удалось прочитать XLSX-файл: {name}") from exc
+            raise HTTPException(status_code=422, detail=f"Не удалось прочитать {Path(name).suffix[1:].upper()}-файл: {name}") from exc
     result = compare_documents(documents)
     order = {document.id: index for index, document in enumerate(documents)}
     result.documents.sort(key=lambda document: order[document.id])
@@ -64,16 +65,16 @@ def _parse_and_compare(files: list[UploadFile]) -> ComparisonResult:
 @router.post(
     "/files", response_model=ComparisonResult,
     dependencies=[Depends(_validate_files_parts)],
-    summary="Загрузить и сравнить 2–5 коммерческих предложений XLSX",
+    summary="Загрузить и сравнить 2–5 коммерческих предложений XLSX или DOCX",
     responses={
         400: {"description": "Не указано имя файла"},
-        415: {"description": "Поддерживаются только файлы .xlsx"},
-        422: {"description": "Требуется 2–5 файлов; каждый должен быть корректным XLSX"},
+        415: {"description": "Поддерживаются только файлы .xlsx и .docx"},
+        422: {"description": "Требуется 2–5 файлов; каждый должен быть корректным XLSX или DOCX"},
     },
 )
 async def compare_files(
     files: Annotated[list[UploadFile], File(
-        min_length=2, max_length=5, description="От 2 до 5 файлов .xlsx",
+        min_length=2, max_length=5, description="От 2 до 5 файлов .xlsx или .docx",
         json_schema_extra={"items": {"type": "string", "format": "binary"}},
     )],
 ) -> ComparisonResult:
@@ -82,8 +83,8 @@ async def compare_files(
             if file.filename is None or not file.filename.strip():
                 raise HTTPException(status_code=400, detail="Не указано имя файла")
         for file in files:
-            if Path(file.filename).suffix.lower() != ".xlsx":
-                raise HTTPException(status_code=415, detail="Поддерживаются только файлы .xlsx")
+            if Path(file.filename).suffix.lower() not in (".xlsx", ".docx"):
+                raise HTTPException(status_code=415, detail="Поддерживаются только файлы .xlsx и .docx")
         return await run_in_threadpool(_parse_and_compare, files)
     finally:
         for file in files:

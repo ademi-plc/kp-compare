@@ -2,6 +2,7 @@ from pathlib import Path
 
 from app.domain.models import QuoteDocument
 from app.parsers.base import BaseDocumentParser
+from app.parsers.docx import DocxParser
 from app.parsers.xlsx import XlsxParser
 
 
@@ -18,7 +19,10 @@ class DocumentService:
             raise ValueError("Не указан путь к документу")
         source_file = Path(source_file)
         if parser is None:
-            if source_file.suffix.lower() != ".xlsx":
+            if source_file.suffix.lower() == ".xlsx":
+                parser = XlsxParser()
+            elif source_file.suffix.lower() == ".docx":
+                parser = DocxParser()
+            else:
                 raise ValueError(f"Неподдерживаемое расширение документа: {source_file.suffix or '(нет)'}")
-            parser = XlsxParser()
         return parser.parse(source_file)
