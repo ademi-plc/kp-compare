@@ -29,7 +29,7 @@ def test_russian_quote(tmp_path):
         ["Поставщик:", 'ООО "Ромашка"'],
         ["КП № 123-А от 13.09.2026"],
         ["Валюта: RUB"],
-        ["Артикул", "Наименование", "Количество", "Ед. изм.", "Цена", "Сумма", "НДС"],
+        ["Артикул", "Наименование", "Количество", "Ед. изм.", "Цена без НДС", "Сумма", "НДС"],
         ["A-1", "  ТРУБА 50 × 20  ", 2, "шт", "12 500,00", 25000, "20%"],
         ["Итого без НДС", 25000], ["НДС", 5000],
         ["Итого с НДС", 30000], ["Стоимость доставки", 500],
@@ -47,7 +47,7 @@ def test_russian_quote(tmp_path):
     assert doc.lead_time_days == 5
     assert doc.payment_terms == "100% аванс"
     item, = doc.items
-    assert item.model_dump() == dict(sku="A-1", raw_name="  ТРУБА 50 × 20  ", normalized_name="труба 50x20", unit="шт", quantity=Decimal(2), unit_price_net=Decimal(12500), total_net=Decimal(25000), vat_rate=Decimal(20))
+    assert item.model_dump() == dict(sku="A-1", raw_name="  ТРУБА 50 × 20  ", normalized_name="труба 50x20", unit="шт", quantity=Decimal(2), unit_price_net=Decimal(12500), unit_price=None, price_basis="net", total_net=Decimal(25000), vat_rate=Decimal(20))
     assert "Ромашка" in doc.raw_text and "12 500,00" in doc.raw_text
     assert doc.source_file == "quote.xlsx"
     assert UUID(doc.id)
@@ -62,7 +62,8 @@ def test_headers(tmp_path, headers):
     doc = parse(tmp_path, [headers, ["A", "Pump", 2.5, 100, 250]])
     item, = doc.items
     assert item.quantity == Decimal("2.5")
-    assert item.unit_price_net == 100 and item.total_net == 250
+    assert item.unit_price == 100 and item.unit_price_net is None and item.price_basis == "unknown"
+    assert item.total_net == 250
 
 
 @pytest.mark.parametrize("label", ["Итого", "Всего", "Итого с НДС", "Total"])

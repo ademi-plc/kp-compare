@@ -25,7 +25,9 @@ _HEADERS = (
     ("raw_name", ("наименование", "товар", "позиция", "описание", "продукция", "nomenclature", "description", "product", "item")),
     ("quantity", ("количество", "кол-во", "кол.", "qty", "quantity")),
     ("unit", ("ед.", "ед. изм.", "единица", "единица измерения", "unit")),
-    ("unit_price_net", ("цена", "цена за ед.", "цена за единицу", "стоимость за ед.", "unit price", "price", "цена без ндс")),
+    ("unit_price", ("цена", "цена за ед.", "цена за единицу", "стоимость за ед.", "unit price", "price")),
+    ("unit_price_net", ("цена без ндс", "price excluding vat", "net price")),
+    ("unit_price_gross", ("цена с ндс", "price including vat", "gross price")),
     ("total_net", ("сумма", "стоимость", "всего", "итого по позиции", "amount", "total", "сумма без ндс")),
     ("vat_rate", ("ндс", "ставка ндс", "vat", "vat rate")),
 )
@@ -75,7 +77,7 @@ def _columns(row: tuple[Cell | MergedCell, ...]) -> dict[str, int]:
         if len(matches) == 1:
             result[field] = matches[0]
     if "raw_name" in result and any(
-        field in result for field in ("sku", "quantity", "unit_price_net", "total_net")
+        field in result for field in ("sku", "quantity", "unit_price_net", "unit_price", "unit_price_gross", "total_net")
     ):
         return result
     return {}
@@ -110,8 +112,13 @@ def _item(row: tuple[Cell | MergedCell, ...], columns: dict[str, int]) -> QuoteI
         elif field != "raw_name":
             values[field] = _number(cell, percentage=field == "vat_rate")
     # A name alone could be a note or signature, so require supporting data.
-    if not any(values.get(field) is not None for field in ("sku", "quantity", "unit_price_net", "total_net")):
+    if not any(values.get(field) is not None for field in ("sku", "quantity", "unit_price_net", "unit_price", "unit_price_gross", "total_net")):
         return None
+    if 'unit_price_gross' in columns:
+        gross = values.pop('unit_price_gross', None)
+        if 'unit_price' not in columns:
+            values['unit_price'] = gross
+            values['price_basis'] = 'gross'
     return QuoteItem(**values)
 
 

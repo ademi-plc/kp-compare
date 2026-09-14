@@ -13,7 +13,7 @@ def word(vendor: str = 'Supplier B') -> bytes:
     document = Document()
     document.add_paragraph(f'Поставщик: {vendor}')
     document.add_paragraph('Валюта: RUB')
-    table(document, [['Артикул', 'Наименование', 'Количество', 'Ед.', 'Цена'],
+    table(document, [['Артикул', 'Наименование', 'Количество', 'Ед.', 'Цена без НДС'],
                      ['P-001', 'Насос Grundfos 50x20', '1', 'шт', '11900'],
                      ['T-125', 'Труба ПВХ 50 × 20', '1', 'шт', '920']])
     with BytesIO() as stream:

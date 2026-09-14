@@ -182,8 +182,9 @@ def test_requisites_contacts_and_signatures_are_not_products(tmp_path: Path, for
 def test_units_not_converted(unit: str, quantity: int) -> None:
     a, b = document('a'), document('b')
     b.items[0].unit, b.items[0].quantity = unit, Decimal(quantity)
-    group, = compare_documents([a, b]).matched_items
-    assert 'units_differ' in group.warnings and group.cheapest_document_id is None
+    result = compare_documents([a, b])
+    assert not result.matched_items and len(result.unmatched_items) == 2
+    assert 'exact_name_spec_conflict' in result.warnings
 
 
 @pytest.mark.parametrize('price', [0, -1])

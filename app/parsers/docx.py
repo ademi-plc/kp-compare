@@ -79,7 +79,7 @@ def _columns(row: list[str]) -> dict[str, int]:
         matches = [i for i, text in enumerate(row) if _key(text) in aliases]
         if len(matches) == 1:
             columns[field] = matches[0]
-    if "raw_name" in columns and any(k in columns for k in ("sku", "quantity", "unit_price_net", "total_net")):
+    if "raw_name" in columns and any(k in columns for k in ("sku", "quantity", "unit_price_net", "unit_price", "unit_price_gross", "total_net")):
         return columns
     return {}
 
@@ -92,9 +92,14 @@ def _item(row: list[str], columns: dict[str, int]) -> QuoteItem | None:
             values[field] = text if text.strip() else None
         else:
             values[field] = parse_percentage(text) if field == "vat_rate" else parse_decimal(text)
-    if not values.get("raw_name") or not any(values.get(k) is not None for k in ("sku", "quantity", "unit_price_net", "total_net")):
+    if not values.get("raw_name") or not any(values.get(k) is not None for k in ("sku", "quantity", "unit_price_net", "unit_price", "unit_price_gross", "total_net")):
         return None
     values["normalized_name"] = normalize_product_name(values["raw_name"])
+    if 'unit_price_gross' in columns:
+        gross = values.pop('unit_price_gross', None)
+        if 'unit_price' not in columns:
+            values['unit_price'] = gross
+            values['price_basis'] = 'gross'
     return QuoteItem(**values)
 
 

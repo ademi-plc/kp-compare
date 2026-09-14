@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from rapidfuzz.fuzz import ratio
 
 from app.comparison.models import MatchType, Offer
-from app.normalization.text import normalize_product_name
+from app.normalization.text import normalize_product_name, normalize_text
 
 FUZZY_THRESHOLD = 90.0
 FUZZY_MARGIN = 5.0
@@ -35,9 +35,28 @@ def product_name(offer: Offer) -> str | None:
     return offer.normalized_name or normalize_product_name(offer.raw_name)
 
 
+def spec_conflict(left: Offer, right: Offer) -> bool:
+    units = [normalize_text(o.unit) for o in (left, right)]
+    if all(units) and units[0] != units[1]:
+        return True
+    # Raw names remain evidence even when clients supply normalized_name.
+    for a in (left.raw_name, left.normalized_name):
+        for b in (right.raw_name, right.normalized_name):
+            if a and b:
+                models_a = re.findall(r'(?:модель|model)\s+([\w-]+)', normalize_product_name(a))
+                models_b = re.findall(r'(?:модель|model)\s+([\w-]+)', normalize_product_name(b))
+                if models_a and models_b and models_a != models_b:
+                    return True
+                x = re.findall(r"\d+(?:[.,]\d+)?", normalize_product_name(a))
+                y = re.findall(r"\d+(?:[.,]\d+)?", normalize_product_name(b))
+                if x and y and x != y:
+                    return True
+    return False
+
+
 def fuzzy_score(left: Offer, right: Offer) -> float:
     a, b = product_name(left), product_name(right)
-    if not a or not b:
+    if not a or not b or spec_conflict(left, right):
         return 0.0
     # Similar spelling must not erase differing dimensions/model numbers.
     if re.findall(r"\d+(?:[.,]\d+)?", a) != re.findall(r"\d+(?:[.,]\d+)?", b):
@@ -58,7 +77,7 @@ class MatchGroup:
         return {offer.document_id for offer in self.offers}
 
 
-def _score(left: MatchGroup, right: MatchGroup, stage: MatchType) -> float:
+def _score(left: MatchGroup, right: MatchGroup, stage: MatchType, warnings: set[str]) -> float:
     if left.documents & right.documents:
         return 0.0
     scores = []
@@ -72,12 +91,15 @@ def _score(left: MatchGroup, right: MatchGroup, stage: MatchType) -> float:
                 scores.append(100.0 if key and key == product_name(b) else 0.0)
             else:
                 scores.append(fuzzy_score(a, b))
+            if scores[-1] and spec_conflict(a, b):
+                warnings.add(f'{stage}_spec_conflict')
+                scores[-1] = 0.0
     return min(scores)
 
 
 def _stage(groups: list[MatchGroup], stage: MatchType, warnings: set[str]) -> list[MatchGroup]:
     threshold = FUZZY_THRESHOLD if stage == "fuzzy" else 100.0
-    scores = {(i, j): _score(a, b, stage)
+    scores = {(i, j): _score(a, b, stage, warnings)
               for i, a in enumerate(groups) for j, b in enumerate(groups) if i != j}
     accepted = set()
     for (i, j), score in scores.items():

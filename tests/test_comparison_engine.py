@@ -76,12 +76,16 @@ def test_currencies_block_price_and_total_winners(currency: str | None) -> None:
 
 
 @pytest.mark.parametrize("unit", ["кг", None])
-def test_units_do_not_break_matches_but_block_prices(unit: str | None) -> None:
+def test_conflicting_units_block_matching_and_missing_units_block_prices(unit: str | None) -> None:
     a, b = document("a"), document("b")
     b.items[0].unit = unit
-    group, = compare_documents([a, b]).matched_items
-    assert ("units_differ" if unit else "unit_missing") in group.warnings
-    assert group.cheapest_document_id is None
+    result = compare_documents([a, b])
+    if unit:
+        assert not result.matched_items and len(result.unmatched_items) == 2
+        assert 'exact_name_spec_conflict' in result.warnings
+    else:
+        group, = result.matched_items
+        assert 'unit_missing' in group.warnings and group.cheapest_document_id is None
 
 
 def test_different_quantities_use_unit_price_only() -> None:

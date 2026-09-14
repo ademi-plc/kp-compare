@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 
 _NUMBER_PATTERN = re.compile(r"[+-]?\d(?:[\d\s.,']*\d)?")
+_CURRENCY = r"(?:RUB|RUR|руб\.?|₽|USD|\$|EUR|€)"
 
 
 def _parse_number_text(value: str) -> Decimal | None:
@@ -61,14 +62,18 @@ def parse_decimal(value: str | int | float | Decimal | None) -> Decimal | None:
     if not isinstance(value, str):
         return None
 
-    matches = list(_NUMBER_PATTERN.finditer(value))
-    if len(matches) != 1:
+    candidate = value.strip().replace('−', '-')
+    # A currency wrapper is allowed on one side only. Never extract a number
+    # from arbitrary prose, ranges, percentages or approximate prices.
+    candidate = re.sub(rf'^{_CURRENCY}\s*', '', candidate, flags=re.I) if re.match(rf'^{_CURRENCY}', candidate, re.I) else re.sub(rf'\s*{_CURRENCY}$', '', candidate, flags=re.I)
+    if not _NUMBER_PATTERN.fullmatch(candidate):
         return None
-    return _parse_number_text(matches[0].group())
+    return _parse_number_text(candidate)
 
 
 def parse_percentage(value: str | int | float | Decimal | None) -> Decimal | None:
     """Parse a percentage and return its value in percentage points."""
-    if isinstance(value, str) and "%" not in value:
-        return None
+    if isinstance(value, str):
+        match = re.fullmatch(r"\s*([+−-]?\d(?:[\d\s.,']*\d)?)\s*%\s*", value)
+        return parse_decimal(match.group(1)) if match else None
     return parse_decimal(value)

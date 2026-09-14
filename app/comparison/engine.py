@@ -24,18 +24,23 @@ def _prices(group: MatchedItem, documents: dict[str, QuoteDocument]) -> None:
         group.warnings.append("unit_missing")
     if len(units - {None}) > 1:
         group.warnings.append("units_differ")
+    bases = {o.effective_price_basis for o in group.offers if o.display_price is not None}
+    if 'unknown' in bases:
+        group.warnings.append('price_basis_unknown')
+    if len(bases - {'unknown'}) > 1:
+        group.warnings.append('price_basis_mismatch')
     if group.warnings:
         return
-    priced = [o for o in group.offers if o.unit_price_net is not None]
+    priced = [o for o in group.offers if o.display_price is not None]
     if len(priced) < len(group.offers):
         group.warnings.append("unit_price_missing")
     if len(priced) < 2:
         return
-    if any(not o.unit_price_net.is_finite() or o.unit_price_net < 0 for o in priced):
+    if any(not o.display_price.is_finite() or o.display_price < 0 for o in priced):
         group.warnings.append("invalid_unit_price")
         return
-    low = min(o.unit_price_net for o in priced)
-    high = max(o.unit_price_net for o in priced)
+    low = min(o.display_price for o in priced)
+    high = max(o.display_price for o in priced)
     group.lowest_unit_price, group.highest_unit_price = low, high
     # Include the full subtraction and the integer digits of the percentage.
     precision = max(len(low.as_tuple().digits), len(high.as_tuple().digits),
@@ -54,7 +59,7 @@ def _prices(group: MatchedItem, documents: dict[str, QuoteDocument]) -> None:
     except DecimalException:
         group.warnings.append("price_difference_out_of_range")
         return
-    winners = [o for o in priced if o.unit_price_net == low]
+    winners = [o for o in priced if o.display_price == low]
     if len(winners) == 1:
         group.cheapest_document_id = winners[0].document_id
         group.cheapest_vendor_name = winners[0].vendor_name
@@ -76,7 +81,7 @@ def _totals(result: ComparisonResult, documents: list[QuoteDocument]) -> None:
         result.warnings.append("document_quantities_not_comparable")
     if (not same_items or not same_quantities or _currency_warnings(documents)
             or any("units_differ" in g.warnings or "unit_missing" in g.warnings
-                   or g.match_type == "fuzzy" for g in result.matched_items)):
+                   or g.match_type == "fuzzy" or any(w.startswith("price_basis_") for w in g.warnings) for g in result.matched_items)):
         result.warnings.append("document_totals_not_comparable")
         return
     for field in ("total_gross", "total_net"):

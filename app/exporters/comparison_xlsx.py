@@ -13,6 +13,11 @@ MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 NUMBER_FORMAT = '#,##0.00'
 GREEN = PatternFill('solid', fgColor='EDF6EE')
 WARNING_TEXT = {
+    'price_basis_unknown': 'База цены по НДС не подтверждена. Победитель не определён; проверьте предложения.',
+    'price_basis_mismatch': 'Цены с НДС и без НДС несопоставимы. Победитель не определён.',
+    'exact_sku_spec_conflict': 'Одинаковый артикул, но характеристики или единицы различаются. Позиции не объединены; требуется проверка.',
+    'exact_name_spec_conflict': 'Одинаковое название, но характеристики или единицы различаются. Позиции не объединены; требуется проверка.',
+
     'document_item_sets_differ': 'В предложениях различается набор товаров.',
     'document_totals_not_comparable': 'Общие суммы КП нельзя напрямую сравнивать.',
     'document_quantities_not_comparable': 'Количество товаров различается или не указано. Итоги могут быть несопоставимы.',
@@ -120,7 +125,7 @@ def build_comparison_workbook(result: ComparisonResult) -> BytesIO:
         offers = {offer.document_id: offer for offer in group.offers}
         for doc in result.documents:
             offer = offers.get(doc.id)
-            values.append(offer.unit_price_net if offer else None)
+            values.append(offer.display_price if offer else None)
         values.extend([group.lowest_unit_price, group.cheapest_vendor_name or names.get(group.cheapest_document_id),
                        group.absolute_price_difference, group.percentage_price_difference, _match_label(group)])
         row = _row(comparison, values)
@@ -160,7 +165,7 @@ def build_comparison_workbook(result: ComparisonResult) -> BytesIO:
 
     details = workbook.create_sheet('Детали')
     _row(details, ['Товар / группа', 'Поставщик', 'Файл / Document ID', 'Артикул', 'Исходное наименование',
-                   'Ед.', 'Количество', 'Цена за единицу', 'Сопоставление', 'Уверенность', 'Предупреждения', 'Валюта'])
+                   'Ед.', 'Количество', 'Цена за единицу', 'Сопоставление', 'Уверенность', 'Предупреждения', 'Валюта', 'База цены'])
     for index, group in enumerate(result.matched_items, 1):
         warning_text = '\n'.join(WARNING_TEXT.get(warning, 'Есть дополнительное замечание к данным. Проверьте исходные предложения.')
                                  for warning in group.warnings)
@@ -168,10 +173,11 @@ def build_comparison_workbook(result: ComparisonResult) -> BytesIO:
             doc = documents.get(offer.document_id)
             row = _row(details, [f'{index}. {group.canonical_name or "Без названия"}',
                                  names.get(offer.document_id, offer.vendor_name), doc.source_file if doc else offer.document_id,
-                                 offer.sku, offer.raw_name, offer.unit, offer.quantity, offer.unit_price_net,
-                                 _match_label(group), group.confidence, warning_text, doc.currency if doc else None])
+                                 offer.sku, offer.raw_name, offer.unit, offer.quantity, offer.display_price,
+                                 _match_label(group), group.confidence, warning_text, doc.currency if doc else None,
+                                 {'net': 'Без НДС', 'gross': 'С НДС', 'unknown': 'Неизвестна'}[offer.effective_price_basis]])
             details.cell(row, 10).number_format = '0%'
-    _style(details, 1, [34, 28, 32, 18, 40, 10, 14, 18, 24, 14, 55, 14])
+    _style(details, 1, [34, 28, 32, 18, 40, 10, 14, 18, 24, 14, 55, 14, 18])
     details.freeze_panes = 'A2'
 
     unmatched = workbook.create_sheet('Несопоставленные')
@@ -181,7 +187,7 @@ def build_comparison_workbook(result: ComparisonResult) -> BytesIO:
         doc = documents.get(offer.document_id)
         _row(unmatched, [names.get(offer.document_id, offer.vendor_name), doc.source_file if doc else offer.document_id,
                          offer.sku, offer.raw_name or offer.normalized_name, offer.unit, offer.quantity,
-                         offer.unit_price_net, offer.total_net, doc.currency if doc else None])
+                         offer.display_price, offer.total_net, doc.currency if doc else None])
     _style(unmatched, 1, [28, 32, 20, 45, 12, 18, 20, 20, 14])
 
     notes = [('Всё сравнение', warning) for warning in result.warnings]

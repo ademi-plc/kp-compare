@@ -29,7 +29,7 @@ def test_complete_quote(tmp_path: Path) -> None:
     for text in ['Поставщик: ООО Ромашка', 'КП №: 123-45', 'Дата: 13.09.2026', 'Валюта: RUB']:
         document.add_paragraph(text)
     table(document, [
-        ['Артикул', 'Наименование', 'Кол-во', 'Ед.', 'Цена', 'Сумма', 'НДС'],
+        ['Артикул', 'Наименование', 'Кол-во', 'Ед.', 'Цена без НДС', 'Сумма', 'НДС'],
         ['A', 'Труба ПВХ 50х20', '2', 'шт', '12 500,00', '25000', '20%'],
         ['Итого', '', '', '', '', '25000', ''],
         ['Подпись', '', '', '', '', '', ''],
@@ -43,7 +43,7 @@ def test_complete_quote(tmp_path: Path) -> None:
     assert doc.quote_date == date(2026, 9, 13) and doc.currency == 'RUB'
     item, = doc.items
     assert item.model_dump() == dict(sku='A', raw_name='Труба ПВХ 50х20', normalized_name='труба пвх 50x20',
-                                    quantity=Decimal(2), unit='шт', unit_price_net=Decimal(12500), total_net=Decimal(25000), vat_rate=Decimal(20))
+                                    quantity=Decimal(2), unit='шт', unit_price_net=Decimal(12500), unit_price=None, price_basis="net", total_net=Decimal(25000), vat_rate=Decimal(20))
     assert (doc.total_net, doc.vat_amount, doc.total_gross, doc.delivery_cost) == (25000, 5000, 30000, 500)
     assert doc.payment_terms == '50% предоплата' and doc.delivery_terms == 'DDP Москва'
     assert doc.lead_time_days == 10 and doc.warranty == '12 месяцев'

@@ -21,7 +21,7 @@ def xlsx(vendor: str, currency: str = "RUB", *, empty: bool = False) -> bytes:
         sheet.append(["Поставщик:", vendor])
         sheet.append(["Валюта:", currency])
         if not empty:
-            sheet.append(["Артикул", "Наименование", "Количество", "Ед. изм.", "Цена"])
+            sheet.append(["Артикул", "Наименование", "Количество", "Ед. изм.", "Цена без НДС"])
             if vendor == "Supplier A":
                 sheet.append(["P-001", "Насос Grundfos 50 × 20", 1, "шт", 12500])
                 sheet.append(["T-125", "Труба ПВХ 50х20", 1, "шт", 850])

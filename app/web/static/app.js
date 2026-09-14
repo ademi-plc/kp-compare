@@ -5,6 +5,11 @@
   const $ = (id) => document.getElementById(id);
   const MAX_BYTES = 25 * 1024 * 1024;
   const warningText = {
+    price_basis_unknown: "База цены по НДС не подтверждена. Победитель не определён; проверьте предложения.",
+    price_basis_mismatch: "Цены с НДС и без НДС несопоставимы. Победитель не определён.",
+    exact_sku_spec_conflict: "Одинаковый артикул, но характеристики или единицы различаются. Позиции не объединены; требуется проверка.",
+    exact_name_spec_conflict: "Одинаковое название, но характеристики или единицы различаются. Позиции не объединены; требуется проверка.",
+
     document_item_sets_differ: "В предложениях различается набор товаров.",
     document_totals_not_comparable: "Общие суммы КП нельзя напрямую сравнивать.",
     document_quantities_not_comparable: "Количество товаров различается или не указано. Итоги могут быть несопоставимы.",
@@ -30,6 +35,11 @@
     return node;
   }
 
+  function offerPrice(offer) { return offer.unit_price ?? offer.unit_price_net; }
+  function priceBasis(offer) {
+    if (offer.unit_price != null) return offer.unit_price_net != null ? "База НДС неизвестна" : ({net: "Без НДС", gross: "С НДС"}[offer.price_basis] || "База НДС неизвестна");
+    return offer.unit_price_net != null ? "Без НДС" : "Цена не указана";
+  }
   function supplier(doc) { return doc.vendor_name || doc.source_file || "Поставщик без названия"; }
   function code(currency) { return typeof currency === "string" ? currency.trim().toUpperCase() : ""; }
 
@@ -184,11 +194,12 @@
       const notes = el("div"); renderWarnings(group.warnings, notes, true); name.append(notes); row.append(name);
       for (const doc of result.documents) {
         const offer = group.offers.find((item) => item.document_id === doc.id);
-        const best = offer && group.cheapest_document_id === doc.id && offer.unit_price_net != null;
+        const best = offer && group.cheapest_document_id === doc.id && offerPrice(offer) != null;
         const cell = el("td", null, best ? "best" : "");
         if (!offer) cell.append(el("p", "—", "price"), el("p", "Нет предложения", "offer-meta"));
         else {
-          cell.append(el("p", numberText(offer.unit_price_net, doc.currency), "price"));
+          cell.append(el("p", numberText(offerPrice(offer), doc.currency), "price"));
+          cell.append(el("p", priceBasis(offer), "offer-meta"));
           cell.append(el("p", `Количество: ${numberText(offer.quantity)}${offer.unit ? " · " + offer.unit : ""}`, "offer-meta"));
           if (offer.sku) cell.append(el("p", `Арт. ${offer.sku}`, "offer-meta"));
           if (best) cell.append(el("span", "Лучшая из известных цен", "badge"));
@@ -221,7 +232,7 @@
         const row = el("li"); const info = el("div");
         info.append(el("p", offer.raw_name || offer.normalized_name || "Без названия", "product-name"));
         info.append(el("p", `Арт. ${offer.sku || "—"} · Количество: ${numberText(offer.quantity)}${offer.unit ? " · " + offer.unit : ""}`, "offer-meta"));
-        row.append(info, el("span", numberText(offer.unit_price_net, doc.currency), "price")); list.append(row);
+        row.append(info, el("span", numberText(offerPrice(offer), doc.currency), "price")); list.append(row);
       }
       section.append(list); target.append(section);
     }
