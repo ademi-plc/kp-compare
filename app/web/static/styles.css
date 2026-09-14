@@ -7,3 +7,17 @@
 @media(max-width:700px){.result-actions{flex-direction:column}}
 
 .extraction-diagnostics{margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+
+.review-filter{display:flex;align-items:center;gap:8px;font-size:13px;margin:14px 0}
+.match-details-toggle{display:block;font-size:12px;margin-top:10px;text-align:left}
+.review-badge{margin-left:5px}
+.match-details-row>td{padding:20px;background:#f9fbf8}
+.match-inspection{white-space:normal;overflow-wrap:anywhere;max-width:min(1100px,calc(100vw - 110px))}
+.match-inspection h4{margin:0;font-size:15px}
+.inspection-offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin-top:16px}
+.inspection-offer{min-width:0;border:1px solid var(--border);border-radius:8px;padding:14px;background:var(--surface)}
+.inspection-offer h5{margin:0 0 12px;font-size:14px;overflow-wrap:anywhere}
+.inspection-offer dl{margin:0;font-size:12px}
+.inspection-offer dl>div{margin:9px 0}
+.inspection-offer dt{color:var(--muted)}
+.inspection-offer dd{margin:3px 0 0;overflow-wrap:anywhere;white-space:normal}

@@ -206,11 +206,61 @@
     return "Проверьте соответствие";
   }
 
+  function needsMatchReview(group) {
+    return group.match_type === "fuzzy" || Boolean(group.warnings?.length);
+  }
+
+  function matchExplanation(group) {
+    if (group.match_type === "exact_sku") return "Совпадает артикул";
+    if (group.match_type === "exact_name") return "Совпадает название";
+    if (group.match_type === "fuzzy") return "Названия похожи";
+    return "Основание сопоставления не указано";
+  }
+
+  function renderOfferDetails(group, result) {
+    const panel = el("div", null, "match-inspection");
+    panel.append(el("h4", matchExplanation(group)));
+    if (group.match_type === "fuzzy" && Number.isFinite(group.confidence)) {
+      panel.append(el("p", `Сходство названий: ${Math.round(group.confidence * 100)}%`, "offer-meta"));
+      panel.append(el("p", "Сходство текста не подтверждает, что товары эквивалентны.", "offer-meta"));
+    }
+    const warnings = el("div");
+    renderWarnings(group.warnings, warnings, true);
+    panel.append(warnings);
+    const grid = el("div", null, "inspection-offers");
+    for (const offer of group.offers) {
+      const doc = result.documents.find((item) => item.id === offer.document_id);
+      const card = el("article", null, "inspection-offer");
+      card.append(el("h5", doc ? supplier(doc) : offer.vendor_name || "Поставщик без названия"));
+      const fields = el("dl");
+      for (const [label, value] of [
+        ["Файл", doc?.source_file], ["Исходное название", offer.raw_name],
+        ["Артикул", offer.sku], ["Ед.", offer.unit], ["Количество", numberText(offer.quantity)],
+        ["Цена за единицу", numberText(offerPrice(offer), doc?.currency)], ["База цены", priceBasis(offer)]
+      ]) {
+        const field = el("div");
+        field.append(el("dt", label), el("dd", value == null || value === "" ? "—" : value));
+        fields.append(field);
+      }
+      card.append(fields); grid.append(card);
+    }
+    panel.append(grid);
+    return panel;
+  }
+
   function renderMatchedItems(result) {
     const target = $("matched-items"); target.replaceChildren();
     if (!result.matched_items.length) {
       target.append(el("p", "Уверенных совпадений не найдено. Посмотрите несопоставленные позиции и замечания ниже.", "empty-state")); return;
     }
+    const filterLabel = el("label", null, "review-filter");
+    const filter = el("input"); filter.type = "checkbox";
+    filterLabel.append(filter, el("span", "Только требующие проверки"));
+    target.append(filterLabel);
+    const visibleCount = el("p", null, "offer-meta");
+    visibleCount.setAttribute("role", "status");
+    target.append(visibleCount);
+    const rowPairs = [];
     const scroll = el("div", null, "table-scroll");
     scroll.tabIndex = 0; scroll.setAttribute("role", "region"); scroll.setAttribute("aria-label", "Сравнение цен поставщиков, таблица с горизонтальной прокруткой");
     const table = el("table");
@@ -221,10 +271,15 @@
     }
     head.append(header); table.append(head);
     const body = el("tbody");
-    for (const group of result.matched_items) {
+    for (const [index, group] of result.matched_items.entries()) {
       const row = el("tr"); const name = el("td");
       name.append(el("p", group.canonical_name || group.offers[0]?.raw_name || "Без названия", "product-name"), el("span", matchLabel(group), `badge ${group.match_type === "fuzzy" ? "fuzzy" : ""}`));
-      const notes = el("div"); renderWarnings(group.warnings, notes, true); name.append(notes); row.append(name);
+      if (needsMatchReview(group)) name.append(el("span", "Требует проверки", "badge fuzzy review-badge"));
+      const toggle = el("button", "Проверить сопоставление", "text-button match-details-toggle");
+      toggle.type = "button";
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-controls", `match-details-${index}`);
+      name.append(toggle); row.append(name);
       for (const doc of result.documents) {
         const offer = group.offers.find((item) => item.document_id === doc.id);
         const best = offer && group.cheapest_document_id === doc.id && offerPrice(offer) != null;
@@ -248,8 +303,33 @@
       const winner = result.documents.find((doc) => doc.id === group.cheapest_document_id);
       if (winner) diff.append(el("p", `Дешевле: ${supplier(winner)}`, "offer-meta"));
       else diff.append(el("p", "Единственный лидер не определён", "offer-meta"));
-      row.append(diff); body.append(row);
+      row.append(diff);
+      const detailsRow = el("tr", null, "match-details-row");
+      detailsRow.id = `match-details-${index}`;
+      detailsRow.hidden = true;
+      const detailsCell = el("td"); detailsCell.colSpan = result.documents.length + 2;
+      detailsRow.append(detailsCell);
+      let rendered = false;
+      toggle.addEventListener("click", () => {
+        if (!rendered) { detailsCell.append(renderOfferDetails(group, result)); rendered = true; }
+        detailsRow.hidden = !detailsRow.hidden;
+        toggle.setAttribute("aria-expanded", String(!detailsRow.hidden));
+        toggle.textContent = detailsRow.hidden ? "Проверить сопоставление" : "Скрыть детали";
+      });
+      rowPairs.push({ row, detailsRow, toggle, review: needsMatchReview(group) });
+      body.append(row, detailsRow);
     }
+    const applyFilter = () => {
+      let shown = 0;
+      for (const pair of rowPairs) {
+        pair.row.hidden = filter.checked && !pair.review;
+        pair.detailsRow.hidden = pair.row.hidden || pair.toggle.getAttribute("aria-expanded") !== "true";
+        if (!pair.row.hidden) shown++;
+      }
+      visibleCount.textContent = shown ? `Показано позиций: ${shown} из ${rowPairs.length}` : "Позиций, требующих проверки, нет.";
+    };
+    filter.addEventListener("change", applyFilter);
+    applyFilter();
     table.append(body); scroll.append(table); target.append(scroll);
   }
 

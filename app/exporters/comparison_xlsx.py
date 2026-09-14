@@ -176,7 +176,7 @@ def build_comparison_workbook(result: ComparisonResult) -> BytesIO:
 
     details = workbook.create_sheet('Детали')
     _row(details, ['Товар / группа', 'Поставщик', 'Файл / Document ID', 'Артикул', 'Исходное наименование',
-                   'Ед.', 'Количество', 'Цена за единицу', 'Сопоставление', 'Уверенность', 'Предупреждения', 'Валюта', 'База цены'])
+                   'Ед.', 'Количество', 'Цена за единицу', 'Сопоставление', 'Сходство названий (fuzzy)', 'Предупреждения', 'Валюта', 'База цены'])
     for index, group in enumerate(result.matched_items, 1):
         warning_text = '\n'.join(WARNING_TEXT.get(warning, 'Есть дополнительное замечание к данным. Проверьте исходные предложения.')
                                  for warning in group.warnings)
@@ -185,7 +185,7 @@ def build_comparison_workbook(result: ComparisonResult) -> BytesIO:
             row = _row(details, [f'{index}. {group.canonical_name or "Без названия"}',
                                  names.get(offer.document_id, offer.vendor_name), doc.source_file if doc else offer.document_id,
                                  offer.sku, offer.raw_name, offer.unit, offer.quantity, offer.display_price,
-                                 _match_label(group), group.confidence, warning_text, doc.currency if doc else None,
+                                 _match_label(group), group.confidence if group.match_type == "fuzzy" else None, warning_text, doc.currency if doc else None,
                                  {'net': 'Без НДС', 'gross': 'С НДС', 'unknown': 'Неизвестна'}[offer.effective_price_basis]])
             details.cell(row, 10).number_format = '0%'
     _style(details, 1, [34, 28, 32, 18, 40, 10, 14, 18, 24, 14, 55, 14, 18])
