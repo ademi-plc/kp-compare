@@ -1,14 +1,19 @@
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
+from fastapi.responses import Response
+
+from app.exporters.comparison_xlsx import MIME_TYPE, build_comparison_workbook
 
 from app.api.routes.documents import _parse_upload
 from app.parsers.docx import DocxParseError
 from app.parsers.pdf import PdfParseError, PdfTextUnavailableError
 from app.parsers.xlsx import XlsxParseError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import ValidationError
+from fastapi.exceptions import RequestValidationError
 
 from app.comparison.engine import compare_documents
 from app.comparison.models import ComparisonResult
@@ -94,3 +99,24 @@ async def compare_files(
     finally:
         for file in files:
             await file.close()
+
+
+@router.post(
+    "/export.xlsx", summary="Скачать готовое сравнение в Excel",
+    response_class=Response,
+    # Reuse the existing serialized result schema without renaming public response
+    # schemas to -Input/-Output. Runtime validation still uses ComparisonResult.
+    openapi_extra={"requestBody": {"required": True, "content": {"application/json": {
+        "schema": {"$ref": "#/components/schemas/ComparisonResult"}
+    }}}},
+    responses={200: {"content": {MIME_TYPE: {"schema": {"type": "string", "format": "binary"}}}}},
+)
+def export_comparison(payload: Annotated[dict[str, Any], Body()]) -> Response:
+    try:
+        result = ComparisonResult.model_validate(payload)
+    except ValidationError as exc:
+        errors = [dict(error, loc=("body", *error["loc"])) for error in exc.errors()]
+        raise RequestValidationError(errors) from exc
+    with build_comparison_workbook(result) as stream:
+        return Response(stream.getvalue(), media_type=MIME_TYPE,
+                        headers={"Content-Disposition": 'attachment; filename="kp-compare-result.xlsx"'})
