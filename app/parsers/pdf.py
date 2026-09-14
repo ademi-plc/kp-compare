@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pymupdf
 
-from app.domain.models import QuoteDocument, QuoteItem
+from app.domain.models import QuoteDocument, QuoteItem, ExtractionDiagnostics
 from app.parsers.base import BaseDocumentParser
 from app.parsers.docx import _LABELS_DOCX, _columns, _is_label, _item, _metadata
 from app.parsers.xlsx import _HEADERS, _STOP, _currency, _key
@@ -114,11 +114,11 @@ class PdfParser(BaseDocumentParser):
                 candidates: dict[str, set[Any]] = {}
                 items: list[QuoteItem] = []
                 pages = []
-                has_text = False
+                pages_with_text = 0
                 layout = None
                 for number, page in enumerate(document, 1):
                     text = page.get_text("text", sort=True)
-                    has_text |= bool(text.strip())
+                    pages_with_text += int(bool(text.strip()))
                     pages.append(f"[Page {number}]\n{text}")
                     excluded = []
                     finder = page.find_tables()
@@ -140,13 +140,14 @@ class PdfParser(BaseDocumentParser):
                         layout = None
                     found, layout = _fallback(page, excluded, candidates, layout)
                     items.extend(found)
-                if not has_text:
+                if not pages_with_text:
                     raise PdfTextUnavailableError("PDF не содержит извлекаемого текста. OCR пока не поддерживается")
                 raw_text = "\n".join(pages)
                 candidates["currency"] = _currency(raw_text)
                 candidates.setdefault("delivery_terms", candidates.pop("delivery_time_text", set()))
                 metadata = {field: next(iter(values)) for field, values in candidates.items() if len(values) == 1}
                 return QuoteDocument(id=str(uuid4()), source_file=source_file.name, raw_text=raw_text,
-                                     items=items, **metadata)
+                                     items=items, diagnostics=ExtractionDiagnostics.from_items(
+                                         'pdf', items, pages_total=len(pages), pages_with_text=pages_with_text), **metadata)
         except (pymupdf.FileDataError, pymupdf.EmptyFileError, pymupdf.mupdf.FzErrorBase, OSError) as exc:
             raise PdfParseError(f"Не удалось прочитать PDF-файл: {source_file.name}") from exc

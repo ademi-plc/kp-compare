@@ -38,6 +38,34 @@ class QuoteItem(BaseModel):
 
 
 
+class ExtractionDiagnostics(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    source_format: Literal['xlsx', 'docx', 'pdf']
+    items_extracted: int = Field(ge=0)
+    items_with_unit_price: int = Field(ge=0)
+    items_without_unit_price: int = Field(ge=0)
+    warning_codes: list[str] = Field(default_factory=list)
+    sheets_scanned: int | None = Field(default=None, ge=0)
+    pages_total: int | None = Field(default=None, ge=0)
+    pages_with_text: int | None = Field(default=None, ge=0)
+    tables_seen: int | None = Field(default=None, ge=0)
+
+    @classmethod
+    def from_items(cls, source_format, items: list[QuoteItem], **metrics):
+        priced = sum(item.display_price is not None for item in items)
+        warnings = []
+        if not items:
+            warnings.append('no_items_extracted')
+        if priced < len(items):
+            warnings.append('some_items_missing_unit_price')
+        if metrics.get('pages_with_text', 0) < metrics.get('pages_total', 0):
+            warnings.append('pdf_pages_without_text')
+        return cls(source_format=source_format, items_extracted=len(items),
+                   items_with_unit_price=priced, items_without_unit_price=len(items)-priced,
+                   warning_codes=warnings, **metrics)
+
+
 class QuoteDocument(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -57,3 +85,4 @@ class QuoteDocument(BaseModel):
     lead_time_days: int | None = None
     warranty: str | None = None
     raw_text: str | None = None
+    diagnostics: ExtractionDiagnostics | None = None

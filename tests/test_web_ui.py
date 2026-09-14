@@ -77,3 +77,16 @@ def test_excel_download_controls(client: TestClient) -> None:
                    'URL.createObjectURL', 'URL.revokeObjectURL', 'state.exporting']:
         assert marker in script
     assert 'innerHTML' not in script
+
+
+def test_home_references_current_assets(client):
+    import re
+    from hashlib import sha256
+    from app.web.routes import WEB_DIRECTORY
+    response=client.get('/')
+    assert response.headers['cache-control']=='no-cache'
+    for asset in ('app.js','styles.css'):
+        version=sha256((WEB_DIRECTORY/'static'/asset).read_bytes()).hexdigest()[:16]
+        url=f'/static/{asset}?v={version}'
+        assert url in response.text
+        assert client.get(url).content==(WEB_DIRECTORY/'static'/asset).read_bytes()

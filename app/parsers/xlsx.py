@@ -13,7 +13,7 @@ from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.utils.exceptions import InvalidFileException
 
-from app.domain.models import QuoteDocument, QuoteItem
+from app.domain.models import QuoteDocument, QuoteItem, ExtractionDiagnostics
 from app.normalization.numbers import parse_decimal, parse_percentage
 from app.normalization.text import normalize_product_name, normalize_text
 from app.parsers.base import BaseDocumentParser
@@ -255,8 +255,10 @@ class XlsxParser(BaseDocumentParser):
         try:
             candidates: dict[str, set[Any]] = {}
             items, lines = [], []
+            sheets_scanned = 0
             for sheet in workbook.worksheets:
                 if sheet.sheet_state == "visible":
+                    sheets_scanned += 1
                     sheet_items, sheet_lines = _sheet(sheet, candidates)
                     items.extend(sheet_items)
                     lines.extend(sheet_lines)
@@ -266,6 +268,7 @@ class XlsxParser(BaseDocumentParser):
             duration_text = candidates.pop("delivery_time_text", set())
             candidates.setdefault("delivery_terms", duration_text)
             metadata = {field: next(iter(values)) for field, values in candidates.items() if len(values) == 1}
-            return QuoteDocument(id=str(uuid4()), source_file=source_file.name, items=items, raw_text=raw_text, **metadata)
+            return QuoteDocument(id=str(uuid4()), source_file=source_file.name, items=items, raw_text=raw_text,
+                                 diagnostics=ExtractionDiagnostics.from_items('xlsx', items, sheets_scanned=sheets_scanned), **metadata)
         finally:
             workbook.close()

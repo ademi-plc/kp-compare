@@ -11,7 +11,7 @@ from docx.opc.exceptions import PackageNotFoundError
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
-from app.domain.models import QuoteDocument, QuoteItem
+from app.domain.models import QuoteDocument, QuoteItem, ExtractionDiagnostics
 from app.normalization.numbers import parse_decimal, parse_percentage
 from app.normalization.text import normalize_product_name
 from app.parsers.base import BaseDocumentParser
@@ -162,6 +162,7 @@ class DocxParser(BaseDocumentParser):
         lines: list[str] = []
         items: list[QuoteItem] = []
         pending: str | None = None
+        tables_seen = 0
         for block in document.iter_inner_content():
             if isinstance(block, Paragraph):
                 # A line break in a paragraph can also separate a label and value.
@@ -175,6 +176,7 @@ class DocxParser(BaseDocumentParser):
                     _metadata([text], candidates)
                     pending = text if any(_key(text) == _key(label) for _, labels in _LABELS_DOCX for label in labels) else None
             elif isinstance(block, Table):
+                tables_seen += 1
                 pending = None
                 items.extend(_table(block, candidates, lines))
         raw_text = "\n".join(lines)
@@ -183,4 +185,5 @@ class DocxParser(BaseDocumentParser):
         candidates.setdefault("delivery_terms", duration)
         metadata = {field: next(iter(values)) for field, values in candidates.items() if len(values) == 1}
         return QuoteDocument(id=str(uuid4()), source_file=source_file.name,
-                             items=items, raw_text=raw_text, **metadata)
+                             items=items, raw_text=raw_text,
+                             diagnostics=ExtractionDiagnostics.from_items('docx', items, tables_seen=tables_seen), **metadata)

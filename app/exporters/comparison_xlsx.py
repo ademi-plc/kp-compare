@@ -13,6 +13,10 @@ MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 NUMBER_FORMAT = '#,##0.00'
 GREEN = PatternFill('solid', fgColor='EDF6EE')
 WARNING_TEXT = {
+    'no_items_extracted': 'Файл прочитан, но товарные позиции не удалось уверенно извлечь.',
+    'some_items_missing_unit_price': 'Для части позиций не удалось определить цену за единицу.',
+    'pdf_pages_without_text': 'В PDF есть страницы без доступного текстового слоя. Данные с них могли не попасть в сравнение.',
+
     'price_basis_unknown': 'База цены по НДС не подтверждена. Победитель не определён; проверьте предложения.',
     'price_basis_mismatch': 'Цены с НДС и без НДС несопоставимы. Победитель не определён.',
     'exact_sku_spec_conflict': 'Одинаковый артикул, но характеристики или единицы различаются. Позиции не объединены; требуется проверка.',
@@ -157,11 +161,18 @@ def build_comparison_workbook(result: ComparisonResult) -> BytesIO:
 
     suppliers = workbook.create_sheet('Поставщики')
     _row(suppliers, ['Поставщик', 'Файл', 'Валюта', 'Сумма без НДС', 'Сумма с НДС', 'Доставка',
-                     'Срок поставки, дней', 'Условия поставки', 'Условия оплаты'])
+                     'Срок поставки, дней', 'Условия поставки', 'Условия оплаты',
+                     'Формат', 'Извлечено позиций', 'С ценой', 'Без цены', 'Статус обработки', 'Предупреждения обработки',
+                     'Видимых листов просмотрено', 'Страниц всего', 'Страниц с текстом', 'Таблиц верхнего уровня'])
     for doc in result.documents:
+        d = doc.diagnostics
+        status = 'Диагностика недоступна' if d is None else ('Позиции не найдены' if d.items_extracted == 0 else 'Требуется проверка' if d.warning_codes else 'Обработано')
+        metrics = [d.source_format, d.items_extracted, d.items_with_unit_price, d.items_without_unit_price, status,
+                   '\n'.join(WARNING_TEXT.get(w, 'Есть дополнительное замечание к обработке. Проверьте файл.') for w in d.warning_codes),
+                   d.sheets_scanned, d.pages_total, d.pages_with_text, d.tables_seen] if d else [None]*4 + [status] + [None]*5
         _row(suppliers, [names[doc.id], doc.source_file, doc.currency, doc.total_net, doc.total_gross,
-                         doc.delivery_cost, doc.lead_time_days, doc.delivery_terms, doc.payment_terms])
-    _style(suppliers, 1, [28, 32, 14, 20, 20, 20, 18, 45, 45])
+                         doc.delivery_cost, doc.lead_time_days, doc.delivery_terms, doc.payment_terms] + metrics)
+    _style(suppliers, 1, [28, 32, 14, 20, 20, 20, 18, 45, 45, 12, 16, 12, 12, 26, 65, 18, 14, 16, 18])
 
     details = workbook.create_sheet('Детали')
     _row(details, ['Товар / группа', 'Поставщик', 'Файл / Document ID', 'Артикул', 'Исходное наименование',

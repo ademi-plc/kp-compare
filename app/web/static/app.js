@@ -5,6 +5,10 @@
   const $ = (id) => document.getElementById(id);
   const MAX_BYTES = 25 * 1024 * 1024;
   const warningText = {
+    no_items_extracted: "Файл прочитан, но товарные позиции не удалось уверенно извлечь.",
+    some_items_missing_unit_price: "Для части позиций не удалось определить цену за единицу.",
+    pdf_pages_without_text: "В PDF есть страницы без доступного текстового слоя. Данные с них могли не попасть в сравнение.",
+
     price_basis_unknown: "База цены по НДС не подтверждена. Победитель не определён; проверьте предложения.",
     price_basis_mismatch: "Цены с НДС и без НДС несопоставимы. Победитель не определён.",
     exact_sku_spec_conflict: "Одинаковый артикул, но характеристики или единицы различаются. Позиции не объединены; требуется проверка.",
@@ -142,6 +146,33 @@
     }
   }
 
+  function diagnosticsStatus(diagnostics) {
+    if (!diagnostics) return "Диагностика недоступна";
+    if (diagnostics.items_extracted === 0) return "Позиции не найдены";
+    return diagnostics.warning_codes.length ? "Требуется проверка" : "Обработано";
+  }
+
+  function resultNeedsReview(result) {
+    return result.documents.some((doc) => !doc.diagnostics || doc.diagnostics.items_extracted === 0 || doc.diagnostics.warning_codes.length);
+  }
+
+  function renderDiagnostics(doc, card) {
+    const d = doc.diagnostics;
+    const block = el("div", null, "extraction-diagnostics");
+    block.append(el("h5", "Обработка"));
+    block.append(el("p", diagnosticsStatus(d), `badge ${!d || d.items_extracted === 0 || d.warning_codes.length ? "fuzzy" : ""}`));
+    if (d) {
+      block.append(el("p", `Извлечено позиций: ${d.items_extracted} · С ценой: ${d.items_with_unit_price} · Без цены: ${d.items_without_unit_price}`, "offer-meta"));
+      if (d.sheets_scanned != null) block.append(el("p", `Просмотрено видимых листов: ${d.sheets_scanned}`, "offer-meta"));
+      if (d.tables_seen != null) block.append(el("p", `Таблиц верхнего уровня: ${d.tables_seen}`, "offer-meta"));
+      if (d.pages_total != null) block.append(el("p", `Страниц: ${d.pages_total} · С текстом: ${d.pages_with_text}`, "offer-meta"));
+      const warnings = el("div");
+      renderWarnings(d.warning_codes, warnings, true);
+      block.append(warnings);
+    }
+    card.append(block);
+  }
+
   function renderDocuments(result) {
     const target = $("documents"); target.replaceChildren();
     result.documents.forEach((doc, index) => {
@@ -162,7 +193,9 @@
         const field = el("div", null, terms ? "terms" : "");
         field.append(el("dt", label), el("dd", value)); fields.append(field);
       }
-      card.append(fields); target.append(card);
+      card.append(fields);
+      renderDiagnostics(doc, card);
+      target.append(card);
     });
   }
 
@@ -242,6 +275,7 @@
     const result = state.comparisonResult;
     if (!result) return;
     $("result-summary").textContent = `Поставщиков: ${result.documents.length} · Совпавших позиций: ${result.matched_items.length} · Несопоставленных: ${result.unmatched_items.length}`;
+    $("result-title").textContent = resultNeedsReview(result) ? "Обработка завершена — требуется проверка" : "Сравнение готово";
     renderWarnings(result.warnings, $("warnings"));
     renderDocuments(result); renderMatchedItems(result); renderUnmatchedItems(result);
     $("results").hidden = false;
@@ -281,7 +315,7 @@
       showError("Не удалось завершить запрос. Проверьте подключение и попробуйте снова.");
     } finally {
       state.loading = false; renderFiles();
-      $("status").textContent = state.comparisonResult ? "Сравнение готово." : "Обработка не завершена. Можно повторить запрос.";
+      $("status").textContent = state.comparisonResult ? (resultNeedsReview(state.comparisonResult) ? "Обработка завершена — требуется проверка." : "Сравнение готово.") : "Обработка не завершена. Можно повторить запрос.";
     }
   }
 

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domain.models import QuoteItem
+from app.domain.models import QuoteItem, ExtractionDiagnostics
 
 MatchType = Literal["exact_sku", "exact_name", "fuzzy"]
 
@@ -19,6 +19,7 @@ class DocumentSummary(BaseModel):
     id: str
     vendor_name: str | None = None
     source_file: str
+    diagnostics: ExtractionDiagnostics | None = None
     currency: str | None = None
     total_net: Decimal | None = None
     total_gross: Decimal | None = None

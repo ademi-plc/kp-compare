@@ -5,3 +5,5 @@
 
 .result-actions{display:flex;gap:12px;flex-wrap:wrap}
 @media(max-width:700px){.result-actions{flex-direction:column}}
+
+.extraction-diagnostics{margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid var(--border)}
