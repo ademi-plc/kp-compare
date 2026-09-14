@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const state = { selectedFiles: [], comparisonResult: null, loading: false };
+  const state = { selectedFiles: [], comparisonResult: null, loading: false, exporting: false };
   const $ = (id) => document.getElementById(id);
   const MAX_BYTES = 25 * 1024 * 1024;
   const warningText = {
@@ -77,9 +77,9 @@
       const remove = el("button", "×", "remove-button");
       remove.type = "button";
       remove.setAttribute("aria-label", `Удалить ${file.name}`);
-      remove.disabled = state.loading;
+      remove.disabled = state.loading || state.exporting;
       remove.addEventListener("click", () => {
-        if (state.loading) return;
+        if (state.loading || state.exporting) return;
         state.selectedFiles.splice(index, 1);
         clearResult(); showError(); renderFiles();
         $("pick-files").focus();
@@ -87,22 +87,24 @@
       row.append(info, remove); list.append(row);
     });
     $("file-count").textContent = state.selectedFiles.length ? `Выбрано ${state.selectedFiles.length} из 5` : "От 2 до 5 файлов";
-    $("compare-button").disabled = state.loading || state.selectedFiles.length < 2;
+    $("compare-button").disabled = state.loading || state.exporting || state.selectedFiles.length < 2;
     $("compare-button").textContent = state.loading ? "Анализируем предложения…" : "Сравнить КП →";
     $("clear-files").hidden = !state.selectedFiles.length;
-    for (const id of ["clear-files", "pick-files", "file-input", "reset-button"]) $(id).disabled = state.loading;
+    for (const id of ["clear-files", "pick-files", "file-input", "reset-button"]) $(id).disabled = state.loading || state.exporting;
     $("upload-form").setAttribute("aria-busy", String(state.loading));
   }
 
   function clearResult() {
     state.comparisonResult = null;
+    $("export-error").hidden = true;
+    $("export-status").textContent = "";
     $("results").hidden = true;
     document.body.classList.remove("has-results");
     $("status").textContent = "";
   }
 
   function addFiles(files) {
-    if (state.loading) return;
+    if (state.loading || state.exporting) return;
     const incoming = Array.from(files);
     if (!incoming.length) return;
     if (state.selectedFiles.length + incoming.length > 5) return showError("Можно сравнить не более 5 файлов. Удалите лишние и повторите выбор.");
@@ -249,7 +251,7 @@
 
   async function submitComparison(event) {
     event.preventDefault();
-    if (state.loading) return;
+    if (state.loading || state.exporting) return;
     if (state.selectedFiles.length < 2 || state.selectedFiles.length > 5) return showError("Выберите от 2 до 5 файлов для сравнения.");
     clearResult(); showError(); state.loading = true; renderFiles();
     $("status").textContent = "Анализируем предложения… Это может занять некоторое время.";
@@ -272,8 +274,48 @@
     }
   }
 
+  async function downloadExcel() {
+    if (!state.comparisonResult || state.exporting || state.loading) return;
+    state.exporting = true;
+    const button = $("export-button");
+    button.disabled = true;
+    button.textContent = "Готовим Excel…";
+    $("export-error").hidden = true;
+    $("export-status").textContent = "Готовим Excel…";
+    renderFiles();
+    try {
+      const response = await fetch("/api/v1/comparisons/export.xlsx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(state.comparisonResult)
+      });
+      if (!response.ok) throw new Error("Export failed");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = el("a");
+      link.href = url;
+      link.download = "kp-compare-result.xlsx";
+      document.body.append(link);
+      try { link.click(); }
+      finally {
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      $("export-status").textContent = "Excel готов. Файл передан браузеру для скачивания.";
+    } catch {
+      $("export-error").textContent = "Не удалось скачать Excel. Повторите попытку; результат сравнения сохранён на странице.";
+      $("export-error").hidden = false;
+      $("export-status").textContent = "";
+    } finally {
+      state.exporting = false;
+      button.disabled = false;
+      button.textContent = "Скачать Excel";
+      renderFiles();
+    }
+  }
+
   function reset() {
-    if (state.loading) return;
+    if (state.loading || state.exporting) return;
     state.selectedFiles = []; $("file-input").value = "";
     clearResult(); showError(); renderFiles(); $("pick-files").focus();
   }
@@ -281,6 +323,7 @@
   $("pick-files").addEventListener("click", () => $("file-input").click());
   $("file-input").addEventListener("change", (event) => { addFiles(event.target.files); event.target.value = ""; });
   $("clear-files").addEventListener("click", reset);
+  $("export-button").addEventListener("click", downloadExcel);
   $("reset-button").addEventListener("click", reset);
   $("upload-form").addEventListener("submit", submitComparison);
   let dragDepth = 0;

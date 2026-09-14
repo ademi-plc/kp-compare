@@ -37,7 +37,9 @@
       </form>
     </section>
     <section id="results" class="results" aria-labelledby="result-title" hidden>
-      <div class="result-heading"><div><span class="eyebrow">РЕЗУЛЬТАТ СРАВНЕНИЯ</span><h2 id="result-title" tabindex="-1">Сравнение готово</h2><p id="result-summary" class="muted"></p></div><button id="reset-button" type="button" class="secondary-button">Сравнить другие КП</button></div>
+      <div class="result-heading"><div><span class="eyebrow">РЕЗУЛЬТАТ СРАВНЕНИЯ</span><h2 id="result-title" tabindex="-1">Сравнение готово</h2><p id="result-summary" class="muted"></p></div><div class="result-actions"><button id="export-button" type="button" class="primary-button">Скачать Excel</button><button id="reset-button" type="button" class="secondary-button">Сравнить другие КП</button></div></div>
+      <p id="export-error" class="error-message" role="alert" hidden></p>
+      <p id="export-status" class="status" role="status" aria-live="polite"></p>
       <div id="warnings"></div>
       <section aria-labelledby="suppliers-title"><h3 class="section-title" id="suppliers-title">Поставщики и условия</h3><div id="documents" class="supplier-grid"></div></section>
       <section aria-labelledby="matched-title"><div class="section-heading"><h3 id="matched-title">Сопоставленные позиции</h3><span class="muted">Цены за единицу</span></div><p class="table-note">Разница между максимальной и минимальной ценой — по данным предложений.</p><div id="matched-items"></div></section>

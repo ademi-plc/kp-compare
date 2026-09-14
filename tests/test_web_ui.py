@@ -63,3 +63,17 @@ def test_existing_routes_and_swagger(client: TestClient) -> None:
 def test_static_does_not_serve_python(client: TestClient) -> None:
     assert client.get('/static/routes.py').status_code == 404
     assert client.get('/static/%2e%2e/routes.py').status_code == 404
+
+
+def test_excel_download_controls(client: TestClient) -> None:
+    page = client.get('/')
+    parser = Controls()
+    parser.feed(page.text)
+    assert parser.elements['export-button']['type'] == 'button'
+    assert 'hidden' in parser.elements['results']
+    assert parser.elements['export-error']['role'] == 'alert'
+    script = client.get('/static/app.js').text
+    for marker in ['/api/v1/comparisons/export.xlsx', 'JSON.stringify(state.comparisonResult)',
+                   'URL.createObjectURL', 'URL.revokeObjectURL', 'state.exporting']:
+        assert marker in script
+    assert 'innerHTML' not in script
